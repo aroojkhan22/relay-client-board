@@ -1,0 +1,49 @@
+name: relay-board
+x-app: &app
+  image: relay-board:local
+  build: .
+  environment:
+    APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+    DATABASE_URL: postgresql://relay:${POSTGRES_PASSWORD:-relay_local}@db:5432/relay
+    REDIS_URL: redis://redis:6379
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://localhost:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    interval: 5s
+    timeout: 4s
+    retries: 20
+services:
+  app:
+    <<: *app
+    ports: ["127.0.0.1:3000:3000"]
+  replica:
+    <<: *app
+    profiles: [scale]
+    ports: ["127.0.0.1:3001:3000"]
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: relay
+      POSTGRES_DB: relay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-relay_local}
+    volumes: [board_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relay -d relay"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  board_data:

@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.github
+.env
+.env.*
+!.env.example
+*.zip
+dist
+out
+.sites-runtime
+.openai
+.next-dev*
+hosted/assets
+*.tsbuildinfo

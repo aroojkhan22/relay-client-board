@@ -1,0 +1,124 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Relay on ECS Fargate behind an HTTPS Application Load Balancer, using an existing PostgreSQL database and Redis.
+Parameters:
+  VpcId: {Type: AWS::EC2::VPC::Id}
+  PublicSubnets:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Two public subnets in different availability zones for the load balancer.
+  AppSubnets:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Private subnets with outbound access to ECR, logs, Secrets Manager, and Google OAuth.
+  AppSecurityGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: A dedicated group with outbound access to the database and Redis. Database and Redis ingress must allow this group.
+  ImageUri:
+    Type: String
+    Description: Existing x86_64 Docker image in ECR, preferably addressed by digest.
+  AppOrigin:
+    Type: String
+    AllowedPattern: 'https://[^/]+'
+    Description: Canonical HTTPS address without a trailing slash.
+  CertificateArn: {Type: String}
+  SecretArn:
+    Type: String
+    Description: ARN of a Secrets Manager JSON secret with DATABASE_URL, REDIS_URL, GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET keys.
+  ExecutionRoleArn:
+    Type: String
+    Description: ECS task execution role with permission to pull the image, publish logs and read the application secret.
+Resources:
+  Cluster:
+    Type: AWS::ECS::Cluster
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: 14}
+  LoadBalancerGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Public HTTPS
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+  AllowLoadBalancer:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref AppSecurityGroup
+      SourceSecurityGroupId: !Ref LoadBalancerGroup
+      IpProtocol: tcp
+      FromPort: 3000
+      ToPort: 3000
+  LoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Scheme: internet-facing
+      Type: application
+      Subnets: !Ref PublicSubnets
+      SecurityGroups: [!Ref LoadBalancerGroup]
+  Targets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: !Ref VpcId
+      Protocol: HTTP
+      Port: 3000
+      TargetType: ip
+      HealthCheckPath: /healthz
+      TargetGroupAttributes:
+        - {Key: deregistration_delay.timeout_seconds, Value: '30'}
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Protocol: HTTPS
+      Port: 443
+      Certificates: [{CertificateArn: !Ref CertificateArn}]
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref Targets}]
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub '${AWS::StackName}-relay'
+      Cpu: '512'
+      Memory: '1024'
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      ExecutionRoleArn: !Ref ExecutionRoleArn
+      RuntimePlatform: {OperatingSystemFamily: LINUX, CpuArchitecture: X86_64}
+      ContainerDefinitions:
+        - Name: relay
+          Essential: true
+          Image: !Ref ImageUri
+          PortMappings: [{ContainerPort: 3000, Protocol: tcp}]
+          Environment: [{Name: APP_ORIGIN, Value: !Ref AppOrigin}]
+          Secrets:
+            - {Name: DATABASE_URL, ValueFrom: !Sub '${SecretArn}:DATABASE_URL::'}
+            - {Name: REDIS_URL, ValueFrom: !Sub '${SecretArn}:REDIS_URL::'}
+            - {Name: GOOGLE_CLIENT_ID, ValueFrom: !Sub '${SecretArn}:GOOGLE_CLIENT_ID::'}
+            - {Name: GOOGLE_CLIENT_SECRET, ValueFrom: !Sub '${SecretArn}:GOOGLE_CLIENT_SECRET::'}
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref Logs
+              awslogs-region: !Ref 'AWS::Region'
+              awslogs-stream-prefix: relay
+  Service:
+    Type: AWS::ECS::Service
+    DependsOn: [Listener, AllowLoadBalancer]
+    Properties:
+      Cluster: !Ref Cluster
+      DesiredCount: 2
+      TaskDefinition: !Ref Task
+      LaunchType: FARGATE
+      PlatformVersion: LATEST
+      HealthCheckGracePeriodSeconds: 90
+      DeploymentConfiguration:
+        DeploymentCircuitBreaker: {Enable: true, Rollback: true}
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          SecurityGroups: [!Ref AppSecurityGroup]
+          Subnets: !Ref AppSubnets
+      LoadBalancers:
+        - {ContainerName: relay, ContainerPort: 3000, TargetGroupArn: !Ref Targets}
+Outputs:
+  Cluster: {Value: !Ref Cluster}
+  Service: {Value: !GetAtt Service.Name}
+  LoadBalancerDNS: {Value: !GetAtt LoadBalancer.DNSName}
+  LoadBalancerHostedZone: {Value: !GetAtt LoadBalancer.CanonicalHostedZoneID}
