@@ -9,7 +9,7 @@ const cookies = (r) =>
 const cookie = (value) =>
   "relay_session=" +
   value +
-  "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000";
+  "; Path=/; Secure; HttpOnly; SameSite=None; Partitioned; Max-Age=2592000";
 function session(db) {
   const key = token(),
     user = id(),
@@ -61,6 +61,9 @@ export async function api(r, db) {
         .bind(key)
         .first());
     if (!user) {
+      // A poll for an existing project must never create a new guest workspace.
+      if (path === "/api/board" && url.searchParams.get("project"))
+        fail(401, "Your session is unavailable. Open Relay in a new tab to reconnect.");
       if (
         method !== "GET" ||
         !(path === "/api/board" || path.startsWith("/invite/"))

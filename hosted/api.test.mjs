@@ -50,6 +50,7 @@ async function http(path, method = "GET", key = "", body) {
 }
 const r = await http("/api/board");
 assert.equal(r.status, 200);
+assert.match(r.headers.get("set-cookie"), /Secure; HttpOnly; SameSite=None; Partitioned;/);
 const a = r.headers.get("set-cookie").split(";")[0];
 const initial = await r.json();
 assert.equal(initial.tasks.length, 6);
@@ -57,6 +58,15 @@ const {
     project: { id },
   } = initial,
   base = "/api/projects/" + id;
+const pollPath = "/api/board?project=" + id;
+const missing = await http(pollPath);
+assert.equal(missing.status, 401);
+assert.equal(missing.headers.has("set-cookie"), false);
+for (let i = 0; i < 3; i++) {
+  const refreshed = await (await http(pollPath, "GET", a)).json();
+  assert.equal(refreshed.project.id, id);
+  assert.equal(refreshed.user.id, initial.user.id);
+}
 const created = await (
   await http(base + "/tasks", "POST", a, { title: "QA review" })
 ).json();

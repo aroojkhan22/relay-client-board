@@ -370,6 +370,7 @@ export default function Board() {
     [drag, setDrag] = useState(""),
     [over, setOver] = useState(""),
     [projectName, setProjectName] = useState("");
+  const [syncError, setSyncError] = useState("");
   const projectRef = useRef(""),
     serial = useRef(0),
     lock = useRef(false);
@@ -382,12 +383,13 @@ export default function Board() {
       if (n === serial.current) {
         projectRef.current = d.project.id;
         setData(d);
+        setSyncError("");
         if (d.transport === "polling") setOnline(true);
       }
       return true;
     } catch (e) {
       if (n === serial.current) {
-        setError(failText(e));
+        setSyncError(failText(e));
         setOnline(false);
       }
       return false;
@@ -483,14 +485,14 @@ export default function Board() {
     return (
       <main className="loading">
         <Brand />
-        <h1>{error ? "Workspace unavailable" : "Opening your workspace…"}</h1>
-        {error && (
+        <h1>{syncError ? "Workspace unavailable" : "Opening your workspace…"}</h1>
+        {syncError && (
           <>
-            <p role="alert">{error}</p>
+            <p role="alert">{syncError}</p>
             <button className="primary" onClick={() => void load()}>
               Try again
             </button>
-            <a href="/">Open default workspace</a>
+            <a href="/" target="_blank" rel="noopener">Open Relay in a new tab</a>
           </>
         )}
       </main>
@@ -759,6 +761,12 @@ export default function Board() {
               )}
             </div>
           </section>
+          {syncError && (
+            <div className="error" role="alert">
+              {syncError}{" "}
+              <a href="/" target="_blank" rel="noopener">Open Relay in a new tab</a>
+            </div>
+          )}
           {error && !modal && (
             <div className="error" role="alert">
               {error}
