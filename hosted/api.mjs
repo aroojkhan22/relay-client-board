@@ -1,3 +1,4 @@
+import { reviewQuery } from "../review-query.mjs";
 import { seedTasks } from "../seed.mjs";
 import { createTask, changeTask, fail, field } from "../domain.mjs";
 
@@ -148,13 +149,16 @@ export async function api(r, db) {
       : parts[3];
     const project = projects.find((p) => p.id === pid);
     if (!project) fail(403, "You do not have access to this project.");
-    if (board && method === "GET") {
+    const reviews = path === "/api/projects/" + pid + "/graphql";
+    if (reviews && method !== "POST") fail(405, "Use POST for GraphQL.");
+    if ((board && method === "GET") || reviews) {
       const tasks = (
         await db
           .prepare("SELECT data FROM tasks WHERE project=? ORDER BY rowid")
           .bind(pid)
           .all()
       ).results.map((row) => JSON.parse(row.data));
+      if (reviews) return reply(await reviewQuery(await payload(), tasks));
       return reply({
         user: { ...user, email: null },
         projects,

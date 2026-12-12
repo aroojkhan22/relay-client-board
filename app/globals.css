@@ -1374,3 +1374,48 @@ textarea::placeholder {
     scroll-behavior: auto !important;
   }
 }
+
+.reviewGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+.reviewCard {
+  background: #211d29;
+  border: 1px solid #40364b;
+  border-radius: 14px;
+  padding: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.reviewCard small {
+  color: #d4afff;
+}
+.reviewCard h3 {
+  margin: 0.6rem 0;
+}
+.reviewCard h3 button {
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.reviewCard h3 button:hover {
+  text-decoration: underline;
+}
+.reviewCard p {
+  color: #cbc3d6;
+  margin: 0.45rem 0;
+  white-space: pre-wrap;
+}
+.reviewCard ul {
+  padding: 0;
+  list-style: none;
+}
+.reviewCard li {
+  border-top: 1px solid #40364b;
+  margin-top: 1rem;
+  padding-top: 0.8rem;
+}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Icon } from "./icons";
+import { ReviewQueue } from "./ReviewQueue";
 import { taskValues } from "./task-values";
 
 type Status = "todo" | "progress" | "review" | "done";
@@ -595,6 +596,7 @@ export default function Board() {
             [
               { key: "board", icon: "board", title: "Project board" },
               { key: "mine", icon: "user", title: "My tasks" },
+              { key: "reviews", icon: "check", title: "Review queue" },
               { key: "feedback", icon: "comment", title: "Feedback" },
             ] as const
           ).map((item) => (
@@ -602,8 +604,8 @@ export default function Board() {
               key={item.key}
               className={
                 (
-                  which === "feedback"
-                    ? item.key === "feedback"
+                  which !== "board"
+                    ? item.key === which
                     : scope === "mine"
                       ? item.key === "mine"
                       : item.key === "board"
@@ -612,7 +614,7 @@ export default function Board() {
                   : "nav"
               }
               onClick={() => {
-                setWhich(item.key === "feedback" ? "feedback" : "board");
+                setWhich(item.key === "mine" ? "board" : item.key);
                 setScope(item.key === "mine" ? "mine" : "all");
                 setMobile(false);
               }}
@@ -718,18 +720,22 @@ export default function Board() {
           <section className="boardHead">
             <div className="boardTitle">
               <h2>
-                {which === "feedback"
-                  ? "Project feedback"
-                  : scope === "mine"
-                    ? "My tasks"
-                    : "Task board"}
+                {which === "reviews"
+                  ? "Review queue"
+                  : which === "feedback"
+                    ? "Project feedback"
+                    : scope === "mine"
+                      ? "My tasks"
+                      : "Task board"}
               </h2>
               <span>
-                {which === "feedback"
-                  ? notes.length
-                  : scope === "mine"
-                    ? tasks.filter((t) => t.assignee === user.name).length
-                    : tasks.length}
+                {which === "reviews"
+                  ? tasks.filter((t) => t.status === "review").length
+                  : which === "feedback"
+                    ? notes.length
+                    : scope === "mine"
+                      ? tasks.filter((t) => t.assignee === user.name).length
+                      : tasks.length}
               </span>
             </div>
             <div className="actions">
@@ -758,7 +764,16 @@ export default function Board() {
               {error}
             </div>
           )}
-          {which === "feedback" ? (
+          {which === "reviews" ? (
+            <ReviewQueue
+              key={project.id}
+              projectId={project.id}
+              revision={JSON.stringify(
+                tasks.filter((t) => t.status === "review"),
+              )}
+              openTask={(id) => open({ kind: "task", id })}
+            />
+          ) : which === "feedback" ? (
             <div className="feedbackList">
               {notes.length ? (
                 notes.map((c) => (

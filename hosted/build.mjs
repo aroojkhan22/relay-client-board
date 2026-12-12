@@ -49,6 +49,8 @@ await esbuild.build({
   entryPoints: ["hosted/worker.mjs"],
   bundle: true,
   format: "esm",
+  minify: true,
+  define: { "process.env.NODE_ENV": '"production"' },
   outfile: "dist/server/index.js",
   plugins: [
     {

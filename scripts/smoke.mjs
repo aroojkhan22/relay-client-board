@@ -126,6 +126,22 @@ try {
       body: "Ready to ship",
     }),
   );
+  const reviewsPath = projectPath + "/graphql";
+  const requestBody = {
+    query: "{ reviewTasks { id title assignee comments { author body } } }",
+  };
+  const reviews = await read(
+    client.request(replica, reviewsPath, "POST", requestBody),
+  );
+  assert.equal(
+    reviews.data.reviewTasks.find((item) => item.id === task.id).comments.at(-1)
+      .body,
+    "Ready to ship",
+  );
+  assert.equal(
+    (await stranger.request(origin, reviewsPath, "POST", requestBody)).status,
+    404,
+  );
   await read(client.request(replica, taskPath, "PATCH", { status: "done" }));
   const final = (await read(owner.request(origin, boardPath))).tasks.find(
     (item) => item.id === task.id,

@@ -1,3 +1,4 @@
+import { reviewQuery } from "./review-query.mjs";
 import http from "node:http";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -389,6 +390,18 @@ async function route(req, res) {
   }
   const user = await session(req);
   if (!user) fail(401, "Open the board to start a session.");
+  const reviewRoute = path.match(/^\/api\/projects\/([^/]+)\/graphql$/);
+  if (reviewRoute) {
+    if (req.method !== "POST") fail(405, "Use POST for GraphQL.");
+    const projectId = reviewRoute[1];
+    if (!uuid(projectId)) fail(404, "Project unavailable.");
+    const { rows } = await pool.query(
+      "SELECT p.tasks FROM relay_projects p JOIN relay_members m ON m.project_id=p.id WHERE p.id=$1 AND m.user_id=$2",
+      [projectId, user.id],
+    );
+    if (!rows.length) fail(404, "Project unavailable.");
+    return json(res, await reviewQuery(await readBody(req), rows[0].tasks));
+  }
   if (path === "/api/projects" && req.method === "POST") {
     const { name } = await readBody(req);
     const id = await transaction((db) =>

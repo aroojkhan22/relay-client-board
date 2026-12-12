@@ -65,6 +65,13 @@ assert.equal((await http(task, "PATCH", a, { status: "review" })).status, 200);
 const b0 = await http("/api/board");
 const b = b0.headers.get("set-cookie").split(";")[0];
 assert.equal((await http("/api/board?project=" + id, "GET", b)).status, 403);
+const reviewsPath = base + "/graphql";
+const query = {
+  query:
+    "query Queue($person:String){reviewTasks(assignee:$person){id title assignee comments{body}}}",
+};
+assert.equal((await http(reviewsPath, "POST", b, query)).status, 403);
+assert.equal((await http(reviewsPath, "POST", "", query)).status, 401);
 const invite = await (
   await http(base + "/invites", "POST", a, { role: "client" })
 ).json();
@@ -76,7 +83,25 @@ assert.equal(
   (await http(task + "/comments", "POST", b, { body: "Looks good!" })).status,
   201,
 );
+const reviewResult = await (await http(reviewsPath, "POST", b, query)).json();
+const reviewed = reviewResult.data.reviewTasks.find((t) => t.id === created.id);
+assert.equal(reviewed.comments[0].body, "Looks good!");
+assert.deepEqual(Object.keys(reviewed).sort(), [
+  "assignee",
+  "comments",
+  "id",
+  "title",
+]);
+const filtered = await (
+  await http(reviewsPath, "POST", b, {
+    ...query,
+    variables: { person: "Unavailable reviewer" },
+  })
+).json();
+assert.deepEqual(filtered.data.reviewTasks, []);
 assert.equal((await http(task, "PATCH", b, { status: "done" })).status, 200);
+const completed = await (await http(reviewsPath, "POST", a, query)).json();
+assert.ok(!completed.data.reviewTasks.some((t) => t.id === created.id));
 const after = await (await http("/api/board?project=" + id, "GET", a)).json();
 const result = after.tasks.find((x) => x.id === created.id);
 assert.equal(result.status, "done");

@@ -96,3 +96,20 @@ Create a GitHub OIDC deployment role trusted for your repository's `production` 
 | `DEPLOY_TO_AWS` | `true` to enable releases from `main` after checks pass |
 
 The deployment job pushes a commit-tagged image, reads the digest from ECR, updates the current ECS task definition by digest, and waits for service stability. The stack enables the ECS deployment circuit breaker with rollback. Apply future CloudFormation updates with the image URI matching the intended release.
+
+## GraphQL review queue
+
+Choose **Review queue** in the sidebar to see tasks awaiting review, their assignees and their comment threads. Select a task title to open it. Approving the task removes it from the queue.
+
+Send JSON with a `query` and optional `variables` to `POST /api/projects/{projectId}/graphql` using the same session as the board. Owners, editors and invited clients can query their projects. Omitting the assignee variable returns every task in review.
+
+```graphql
+query ReviewQueue($assignee: String) {
+  reviewTasks(assignee: $assignee) {
+    id
+    title
+    assignee
+    comments { author body }
+  }
+}
+```
