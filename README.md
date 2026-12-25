@@ -1,18 +1,24 @@
-# Relay
+# Relay · Client project board
 
-A shared project board for a freelancer and their client. Move a task into review, discuss the work, and approve it from a separate client session. The board includes project switching, task search, priorities, assignees, due dates, a list view and a project feedback feed.
+**Next.js · TypeScript · PostgreSQL · Socket.IO · Redis · GraphQL**
 
-## Start on Windows with Docker Desktop
+A designer moves a task into review. A client opens an invitation, leaves feedback and approves the work. Both see the same decision on the board, even when their browsers connect to different server instances.
 
-Open Docker Desktop with the WSL 2 engine. Extract the project, open PowerShell in the folder containing `compose.yaml`, and run:
+![GlowHaus project with tasks grouped by review status](docs/board.jpg)
 
-```powershell
+[Quick start](#quick-start) · [Client review](#demo-the-client-review) · [GraphQL example](#graphql-review-queue) · [Deployment](#aws-deployment-and-github-actions)
+
+## Quick start
+
+With Docker Desktop running, open a terminal at the repository root.
+
+```sh
 docker compose up --build --wait
 ```
 
-Open **http://localhost:3000**. The first visit creates your own Orbit Studio sample project. The first build downloads the application dependencies and images. Use `docker compose logs app` to see startup messages.
+Open [localhost:3000](http://localhost:3000) to explore the Orbit Studio sample project. Guest sessions work without OAuth credentials. Use **Board** to move work, **List** to scan priorities and due dates, and **Review queue** to read comments on pending work.
 
-PostgreSQL stores the board in the `board_data` volume. Use `docker compose down` to stop the app or `docker compose up --wait` to resume. Clearing the browser’s guest cookie removes access to that browser's guest identity. Google sign-in provides a recoverable account when configured.
+If startup fails, check `docker compose logs app`. Stop the stack with `docker compose down` and restart with `docker compose up --wait`. The `board_data` volume keeps project data. A guest's access depends on the browser cookie.
 
 ## Demo the client review
 
@@ -28,6 +34,19 @@ PostgreSQL stores the board in the `board_data` volume. Use `docker compose down
 | Client | View tasks, comment, approve a task in review or return it for changes |
 
 The full-stack server issues single-use invitations with a seven-day expiry. Treat an unused invitation as a credential.
+
+## How a change reaches another browser
+
+```mermaid
+flowchart LR
+    A[Owner] --> B[Node API]
+    B -->|Commit task| C[(PostgreSQL)]
+    B -->|After commit| D[Socket.IO room]
+    D --> E[Redis adapter]
+    E --> F[Second instance]
+    F -->|Notify| G[Client]
+    G -->|Refresh board| F
+```
 
 ## Architecture
 
@@ -84,7 +103,7 @@ The workflow in `.github/workflows/board.yml` builds the production app, starts 
 
 **Enable releases from GitHub**
 
-Create a GitHub OIDC deployment role trusted for your repository's `production` environment. Grant ECR push and image lookup, ECS service and task-definition operations, and `iam:PassRole` for the execution role. Set the following GitHub Actions repository variables:
+Create a GitHub OIDC deployment role trusted for your repository's `production` environment. Grant ECR push and image lookup, ECS service and task-definition operations, and `iam:PassRole` for the execution role. Configure these GitHub Actions repository variables.
 
 | Variable | Value |
 | --- | --- |
@@ -113,3 +132,8 @@ query ReviewQueue($assignee: String) {
   }
 }
 ```
+
+
+---
+
+Built by [Arooj Khan](https://github.com/aroojkhan22) · [Portfolio](https://arooj-portfolio-ivory.vercel.app/)
