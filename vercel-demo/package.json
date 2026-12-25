@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "graphql": "16.15.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "sql.js": "1.13.0"
+  }
+}
