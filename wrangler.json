@@ -1,0 +1,14 @@
+{
+  "name": "relay-client-board",
+  "main": "dist/cloudflare.mjs",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB"
+    }
+  ],
+  "build": {
+    "command": "npm ci --prefix hosted && node hosted/cloudflare.mjs"
+  }
+}
